@@ -1,20 +1,23 @@
 from kubernetes import client, config
 
+from kubedoctor.detector import detect
+
 
 def main():
-    # 1. Load the connection settings kubectl uses (~/.kube/config)
     config.load_kube_config()
-
-    # 2. Create a client for the "core" Kubernetes API (pods, services, events...)
     v1 = client.CoreV1Api()
-
-    # 3. Ask the API server for every pod in every namespace
     pods = v1.list_pod_for_all_namespaces().items
-    print(f"Found {len(pods)} pods\n")
 
-    # 4. Print one line per pod
+    found = 0
     for pod in pods:
-        print(f"{pod.metadata.namespace:<20} {pod.metadata.name:<50} {pod.status.phase}")
+        pod_dict = v1.api_client.sanitize_for_serialization(pod)
+        for p in detect(pod_dict):
+            found += 1
+            print(f"🚨 {p['reason']:<28} {p['namespace']}/{p['pod']}  (restarts: {p['restarts']})")
+            if p["message"]:
+                print(f"   {p['message'][:150]}")
+
+    print(f"\n{len(pods)} pods scanned, {found} problems found")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,60 @@
+# Deliberately broken pods to test KubeDoctor
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo
+---
+# 1. CrashLoopBackOff: the app exits with an error, Kubernetes keeps restarting it
+apiVersion: v1
+kind: Pod
+metadata: { name: crashloop-app, namespace: demo }
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "echo 'Starting app...'; echo 'ERROR: DATABASE_URL is not set' >&2; exit 1"]
+---
+# 2. ImagePullBackOff: this image tag does not exist
+apiVersion: v1
+kind: Pod
+metadata: { name: bad-image, namespace: demo }
+spec:
+  containers:
+    - name: app
+      image: nginx:this-tag-does-not-exist
+---
+# 3. OOMKilled: uses 200 MB but is limited to 50 MB
+apiVersion: v1
+kind: Pod
+metadata: { name: memory-hog, namespace: demo }
+spec:
+  containers:
+    - name: app
+      image: python:3.12-alpine
+      command: ["python", "-c", "data = ' ' * 200_000_000; import time; time.sleep(3600)"]
+      resources:
+        limits: { memory: 50Mi }
+---
+# 4. Pending: asks for 64 CPUs, no node has that
+apiVersion: v1
+kind: Pod
+metadata: { name: too-big, namespace: demo }
+spec:
+  containers:
+    - name: app
+      image: nginx:1.27
+      resources:
+        requests: { cpu: "64" }
+---
+# 5. CreateContainerConfigError: uses a Secret that does not exist
+apiVersion: v1
+kind: Pod
+metadata: { name: missing-secret, namespace: demo }
+spec:
+  containers:
+    - name: app
+      image: nginx:1.27
+      env:
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef: { name: db-credentials, key: password }
