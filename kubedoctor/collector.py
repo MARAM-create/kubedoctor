@@ -1,6 +1,7 @@
 """Collect the context an engineer would look at: events, logs and manifest."""
 import yaml
 from kubernetes import client
+from kubedoctor.redactor import redact
 
 MAX_LOG_LINES = 30
 
@@ -46,9 +47,9 @@ def get_manifest(v1, namespace: str, pod_name: str) -> str:
 
 
 def collect(v1, problem: dict) -> dict:
-    """Gather everything about one problem."""
+    """Gather everything about one problem, with secrets removed."""
     return {
-        "events": get_events(v1, problem["namespace"], problem["pod"]),
-        "logs": get_logs(v1, problem),
-        "manifest": get_manifest(v1, problem["namespace"], problem["pod"]),
+        "events": [redact(e) for e in get_events(v1, problem["namespace"], problem["pod"])],
+        "logs": redact(get_logs(v1, problem)),
+        "manifest": redact(get_manifest(v1, problem["namespace"], problem["pod"])),
     }
