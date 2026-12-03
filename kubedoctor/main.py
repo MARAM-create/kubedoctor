@@ -1,5 +1,6 @@
 from kubernetes import client, config
 
+from kubedoctor.collector import collect
 from kubedoctor.detector import detect
 
 
@@ -13,11 +14,24 @@ def main():
         pod_dict = v1.api_client.sanitize_for_serialization(pod)
         for p in detect(pod_dict):
             found += 1
-            print(f"🚨 {p['reason']:<28} {p['namespace']}/{p['pod']}  (restarts: {p['restarts']})")
-            if p["message"]:
-                print(f"   {p['message'][:150]}")
+            ctx = collect(v1, p)
 
-    print(f"\n{len(pods)} pods scanned, {found} problems found")
+            print("=" * 70)
+            print(f"🚨 {p['reason']}  →  {p['namespace']}/{p['pod']}  (restarts: {p['restarts']})")
+            if p["message"]:
+                print(f"   {p['message'][:200]}")
+
+            print("\n📋 Events:")
+            for e in ctx["events"]:
+                print(f"   • {e[:200]}")
+
+            if ctx["logs"]:
+                print("\n📜 Last logs:")
+                for line in ctx["logs"].strip().splitlines()[-5:]:
+                    print(f"   {line}")
+            print()
+
+    print(f"{len(pods)} pods scanned, {found} problems found")
 
 
 if __name__ == "__main__":
