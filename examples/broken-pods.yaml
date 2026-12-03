@@ -58,3 +58,14 @@ spec:
         - name: DB_PASSWORD
           valueFrom:
             secretKeyRef: { name: db-credentials, key: password }
+
+---
+# 6. Leaky app: crashes AND prints secrets in its logs
+apiVersion: v1
+kind: Pod
+metadata: { name: leaky-app, namespace: demo }
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "echo 'Connecting with DB_PASSWORD=SuperSecret123'; echo 'Using postgres://admin:pa55word@db:5432/app'; echo 'Authorization: Bearer abc123.xyz789'; exit 1"]
